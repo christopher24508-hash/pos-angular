@@ -12,12 +12,6 @@ export interface ItemCarrito {
   subtotal: number;
 }
 
-export interface Cliente {
-  id?: string;
-  nombre: string;
-  telefono?: string;
-}
-
 export interface Usuario {
   id?: string;
   nombre: string;
@@ -25,11 +19,20 @@ export interface Usuario {
   rol: 'administrador' | 'cajero';
 }
 
+export interface Cliente {
+  id?: string;
+  nombre: string;
+  telefono?: string;
+  direccion?: string;
+  limiteCredito?: number;
+}
+
 export interface Venta {
   id?: string;
   fecha: any;
   items: ItemCarrito[];
   total: number;
+  saldoPendiente?: number;
   usuario: string;
   metodoPago: 'efectivo' | 'tarjeta' | 'credito';
   montoRecibido?: number;
@@ -39,6 +42,22 @@ export interface Venta {
   estadoCredito?: 'pendiente' | 'pagado';
 }
 
+export interface EntradaDinero {
+  id?: string;
+  fecha: any;
+  monto: number;
+  motivo: string;
+  usuario: string;
+}
+
+export interface SalidaDinero {
+  id?: string;
+  fecha: any;
+  monto: number;
+  motivo: string;
+  usuario: string;
+}
+
 export interface CorteTurno {
   id?: string;
   fechaCierre: any;
@@ -46,6 +65,8 @@ export interface CorteTurno {
   totalEfectivo: number;
   totalTarjeta: number;
   totalCredito: number;
+  totalEntradas: number;
+  totalSalidas: number;
   totalVentas: number;
   cantidadVentas: number;
 }

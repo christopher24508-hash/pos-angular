@@ -76,9 +76,27 @@
           <button class="btn-logout" (click)="cerrarSesion()">🚪 Salir</button>
         </div>
 
+        <button 
+          class="btn-action secondary" 
+          style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;" 
+          (click)="abrirModalEntrada()">
+          💵 Entrada de Dinero
+        </button>
+
+        <button 
+          class="btn-action secondary" 
+          style="background: #fff1f2; color: #be123c; border: 1px solid #fecdd3;" 
+          (click)="abrirModalSalida()">
+          💸 Salida de Dinero
+        </button>
+
         @if (usuarioLogueado.rol === 'administrador') {
           <button class="btn-action secondary" (click)="mostrarModalUsuario = true">
             👤+ Crear Usuario
+          </button>
+
+          <button class="btn-action secondary" (click)="abrirModalCliente()">
+            🧑‍💼+ Nuevo Cliente
           </button>
         }
 
@@ -205,7 +223,7 @@
       <main class="full-panel">
         <div class="panel-header">
           <h2>📋 Control de Créditos y Deudores</h2>
-          <p>Administra las cuentas fiadas y registra pagos recibidos</p>
+          <p>Administra las cuentas fiadas y registra abonos o pagos recibidos</p>
         </div>
 
         <div class="table-container">
@@ -213,7 +231,8 @@
             <thead>
               <tr>
                 <th>Cliente Deudor</th>
-                <th>Monto Fiado</th>
+                <th>Monto Original</th>
+                <th>Saldo Pendiente</th>
                 <th>Cajero que Autorizó</th>
                 <th>Estado</th>
                 <th>Acción</th>
@@ -223,7 +242,8 @@
               @for (venta of listaVentasCredito; track $index) {
                 <tr>
                   <td><strong>{{ venta.clienteNombre }}</strong></td>
-                  <td class="prod-price">${{ venta.total | number:'1.2-2' }}</td>
+                  <td>${{ venta.total | number:'1.2-2' }}</td>
+                  <td class="prod-price">${{ (venta.saldoPendiente ?? venta.total) | number:'1.2-2' }}</td>
                   <td>{{ venta.usuario }}</td>
                   <td>
                     @if (venta.estadoCredito === 'pendiente') {
@@ -234,7 +254,7 @@
                   </td>
                   <td>
                     @if (venta.estadoCredito === 'pendiente') {
-                      <button class="btn-pay" (click)="abonarCredito(venta)">Marcar Pagado</button>
+                      <button class="btn-pay" (click)="abonarCredito(venta)">💵 Abonar / Liquidar</button>
                     } @else {
                       <span class="text-muted">Cuenta liquidada</span>
                     }
@@ -242,7 +262,7 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5" class="empty-msg">No hay ventas a crédito registradas.</td>
+                  <td colspan="6" class="empty-msg">No hay ventas a crédito registradas.</td>
                 </tr>
               }
             </tbody>
@@ -257,19 +277,19 @@
         <div class="corte-top-bar">
           <div>
             <h2>📊 Corte de Turno — {{ resumenCorte.usuario }}</h2>
-            <p>Resumen de ingresos líquidos y desglose de tickets del turno activo</p>
+            <p>Resumen de ingresos líquidos, entradas, salidas de efectivo y desglose de tickets del turno activo</p>
           </div>
           <button class="btn-close-shift" (click)="finalizarTurnoYSalir()">
             🔒 Finalizar Turno y Salir
           </button>
         </div>
 
-        <!-- 4 TARJETAS KPI -->
+        <!-- TARJETAS KPI -->
         <div class="kpi-grid">
           <div class="kpi-card">
-            <span class="kpi-label">💵 Efectivo en Caja</span>
+            <span class="kpi-label">💵 Efectivo Neto en Caja</span>
             <strong class="kpi-value green">${{ resumenCorte.totalEfectivo | number:'1.2-2' }}</strong>
-            <small>Dinero físico recibido</small>
+            <small>Ventas efectivo + entradas - salidas</small>
           </div>
 
           <div class="kpi-card">
@@ -279,15 +299,27 @@
           </div>
 
           <div class="kpi-card">
+            <span class="kpi-label">📥 Entradas de Efectivo</span>
+            <strong class="kpi-value" style="color: #059669;">+${{ (resumenCorte.totalEntradas || 0) | number:'1.2-2' }}</strong>
+            <small>Fondos e ingresos adicionales</small>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">💸 Salidas de Efectivo</span>
+            <strong class="kpi-value" style="color: #e11d48;">-${{ (resumenCorte.totalSalidas || 0) | number:'1.2-2' }}</strong>
+            <small>Retiros y gastos descontados</small>
+          </div>
+
+          <div class="kpi-card">
             <span class="kpi-label">📋 Ventas Crédito (Fiado)</span>
             <strong class="kpi-value orange">${{ resumenCorte.totalCredito | number:'1.2-2' }}</strong>
-            <small>Informativo (No suma al efectivo en caja)</small>
+            <small>Informativo (No suma en caja)</small>
           </div>
 
           <div class="kpi-card highlight">
             <span class="kpi-label">💰 Total Recaudado (Caja Real)</span>
             <strong class="kpi-value blue">${{ resumenCorte.totalVentas | number:'1.2-2' }}</strong>
-            <small>Efectivo + Tarjeta ({{ resumenCorte.cantidadVentas }} tickets en turno)</small>
+            <small>Efectivo Neto + Tarjeta ({{ resumenCorte.cantidadVentas }} tickets)</small>
           </div>
         </div>
 
@@ -344,7 +376,119 @@
             </tbody>
           </table>
         </div>
+
+        <!-- HISTORIAL DE ENTRADAS DE DINERO DEL TURNO -->
+        <div class="panel-subheader" style="margin-top: 24px;">
+          <h3>💵 Historial de Entradas de Dinero del Turno</h3>
+        </div>
+
+        <div class="table-container">
+          <table class="pos-table">
+            <thead>
+              <tr>
+                <th>Cajero</th>
+                <th>Motivo / Concepto de Entrada</th>
+                <th>Monto Ingresado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entrada of entradasTurnoActual; track $index) {
+                <tr>
+                  <td>{{ entrada.usuario }}</td>
+                  <td>{{ entrada.motivo }}</td>
+                  <td style="color: #059669; font-weight: 700;">+${{ entrada.monto | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" class="empty-msg">No se han registrado entradas de dinero en este turno.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- HISTORIAL DE SALIDAS DE DINERO DEL TURNO -->
+        <div class="panel-subheader" style="margin-top: 24px;">
+          <h3>💸 Historial de Salidas de Dinero del Turno</h3>
+        </div>
+
+        <div class="table-container">
+          <table class="pos-table">
+            <thead>
+              <tr>
+                <th>Cajero</th>
+                <th>Motivo del Retiro / Gasto</th>
+                <th>Monto Retirado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (salida of salidasTurnoActual; track $index) {
+                <tr>
+                  <td>{{ salida.usuario }}</td>
+                  <td>{{ salida.motivo }}</td>
+                  <td style="color: #e11d48; font-weight: 700;">-${{ salida.monto | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" class="empty-msg">No se han registrado salidas de dinero en este turno.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </main>
+    }
+
+    <!-- MODAL FLOTANTE: ENTRADA DE DINERO -->
+    @if (mostrarModalEntrada) {
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>💵 Registrar Entrada de Dinero</h3>
+            <button class="btn-close" (click)="mostrarModalEntrada = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label>Monto a Ingresar a Caja ($)</label>
+              <input type="number" [(ngModel)]="nuevaEntrada.monto" placeholder="Ej. 200.00" />
+            </div>
+            <div class="form-group">
+              <label>Motivo / Concepto de la Entrada</label>
+              <input type="text" [(ngModel)]="nuevaEntrada.motivo" placeholder="Ej. Fondo inicial de caja / Cambio" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-cancel" (click)="mostrarModalEntrada = false">Cancelar</button>
+            <button class="btn-confirm" style="background: #059669;" (click)="guardarEntradaDinero()">Registrar Entrada</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- MODAL FLOTANTE: SALIDA DE DINERO -->
+    @if (mostrarModalSalida) {
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>💸 Registrar Salida de Dinero</h3>
+            <button class="btn-close" (click)="mostrarModalSalida = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label>Monto a Retirar de Caja ($)</label>
+              <input type="number" [(ngModel)]="nuevaSalida.monto" placeholder="Ej. 100.00" />
+            </div>
+            <div class="form-group">
+              <label>Motivo / Concepto de la Salida</label>
+              <input type="text" [(ngModel)]="nuevaSalida.motivo" placeholder="Ej. Pago a proveedor / Compra de insumos" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-cancel" (click)="mostrarModalSalida = false">Cancelar</button>
+            <button class="btn-confirm" style="background: #e11d48;" (click)="guardarSalidaDinero()">Registrar Salida</button>
+          </div>
+        </div>
+      </div>
     }
 
     <!-- MODAL FLOTANTE: DETALLE DE TICKET EN CORTE -->
@@ -448,12 +592,14 @@
                 <select [(ngModel)]="clienteSeleccionadoNombre">
                   <option value="">-- Selecciona un cliente --</option>
                   @for (cli of listaClientes; track $index) {
-                    <option [value]="cli.nombre">{{ cli.nombre }}</option>
+                    <option [value]="cli.nombre">
+                      {{ cli.nombre }} {{ cli.telefono ? '(' + cli.telefono + ')' : '' }}
+                    </option>
                   }
                 </select>
               </div>
               <div class="form-group">
-                <label>O Registrar Nuevo Cliente</label>
+                <label>O Registrar Nuevo Cliente Rápido</label>
                 <input 
                   type="text" 
                   [(ngModel)]="nuevoClienteNombre" 
@@ -503,7 +649,7 @@
       </div>
     }
 
-    <!-- MODAL FLOTANTE: CREAR CAJERO (1 SOLO CORREO, SIN CONTRASEÑA) -->
+    <!-- MODAL FLOTANTE: CREAR CAJERO -->
     @if (mostrarModalUsuario) {
       <div class="modal-backdrop">
         <div class="modal-card">
@@ -532,6 +678,40 @@
           <div class="modal-footer">
             <button class="btn-cancel" (click)="mostrarModalUsuario = false">Cancelar</button>
             <button class="btn-confirm" (click)="guardarNuevoUsuario()">Crear Cajero</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- MODAL FLOTANTE: REGISTRAR NUEVO CLIENTE (ADMINISTRADOR) -->
+    @if (mostrarModalCliente) {
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>🧑‍💼 Registrar Nuevo Cliente (Crédito)</h3>
+            <button class="btn-close" (click)="mostrarModalCliente = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label>Nombre Completo *</label>
+              <input type="text" [(ngModel)]="nuevoCliente.nombre" placeholder="Nombre completo del cliente" />
+            </div>
+            <div class="form-group">
+              <label>Teléfono (10 dígitos) *</label>
+              <input type="tel" [(ngModel)]="nuevoCliente.telefono" placeholder="Ej. 4181234567" />
+            </div>
+            <div class="form-group">
+              <label>Dirección / Domicilio *</label>
+              <input type="text" [(ngModel)]="nuevoCliente.direccion" placeholder="Calle, número y colonia" />
+            </div>
+            <div class="form-group">
+              <label>Límite de Crédito Autorizado ($) *</label>
+              <input type="number" [(ngModel)]="nuevoCliente.limiteCredito" placeholder="Ej. 1000.00" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-cancel" (click)="mostrarModalCliente = false">Cancelar</button>
+            <button class="btn-confirm" (click)="guardarNuevoCliente()">Guardar Cliente</button>
           </div>
         </div>
       </div>

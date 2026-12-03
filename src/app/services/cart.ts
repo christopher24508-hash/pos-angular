@@ -1,7 +1,23 @@
 import { Injectable, inject } from '@angular/core';
-import { Firestore, collection, onSnapshot, addDoc, doc, updateDoc } from '@angular/fire/firestore';
+import {
+  Firestore,
+  collection,
+  collectionData,
+  addDoc,
+  doc,
+  updateDoc,
+  increment
+} from '@angular/fire/firestore';
 import { Observable } from 'rxjs';
-import { Producto, Venta, Usuario, Cliente, CorteTurno } from '../models/pos';
+import {
+  Producto,
+  Usuario,
+  Cliente,
+  Venta,
+  CorteTurno,
+  EntradaDinero,
+  SalidaDinero
+} from '../models/pos';
 
 @Injectable({
   providedIn: 'root'
@@ -9,125 +25,125 @@ import { Producto, Venta, Usuario, Cliente, CorteTurno } from '../models/pos';
 export class CartService {
   private firestore = inject(Firestore);
 
-  // --- PRODUCTOS ---
   getProductos(): Observable<Producto[]> {
-    return new Observable<Producto[]>(observer => {
-      const productosRef = collection(this.firestore, 'productos');
-      return onSnapshot(productosRef, (snapshot) => {
-        const productos = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as Producto[];
-        observer.next(productos);
-      }, (error) => observer.error(error));
-    });
+    const ref = collection(this.firestore, 'productos');
+    return collectionData(ref, { idField: 'id' }) as Observable<Producto[]>;
   }
 
   async agregarProducto(producto: Producto): Promise<void> {
-    const productosRef = collection(this.firestore, 'productos');
-    await addDoc(productosRef, producto);
+    const ref = collection(this.firestore, 'productos');
+    await addDoc(ref, {
+      nombre: producto.nombre,
+      precio: Number(producto.precio) || 0,
+      stock: Number(producto.stock) || 0,
+      codigoBarras: producto.codigoBarras || ''
+    });
   }
 
-  // --- USUARIOS ---
   getUsuarios(): Observable<Usuario[]> {
-    return new Observable<Usuario[]>(observer => {
-      const usuariosRef = collection(this.firestore, 'usuarios');
-      return onSnapshot(usuariosRef, (snapshot) => {
-        const usuarios = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Usuario[];
-        observer.next(usuarios);
-      }, (error) => observer.error(error));
-    });
+    const ref = collection(this.firestore, 'usuarios');
+    return collectionData(ref, { idField: 'id' }) as Observable<Usuario[]>;
   }
 
   async agregarUsuario(usuario: Usuario): Promise<void> {
-    const usuariosRef = collection(this.firestore, 'usuarios');
-    await addDoc(usuariosRef, usuario);
+    const ref = collection(this.firestore, 'usuarios');
+    await addDoc(ref, {
+      nombre: usuario.nombre,
+      correo: usuario.correo.toLowerCase().trim(),
+      rol: usuario.rol
+    });
   }
 
-  // --- CLIENTES ---
   getClientes(): Observable<Cliente[]> {
-    return new Observable<Cliente[]>(observer => {
-      const clientesRef = collection(this.firestore, 'clientes');
-      return onSnapshot(clientesRef, (snapshot) => {
-        const clientes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Cliente[];
-        observer.next(clientes);
-      }, (error) => observer.error(error));
-    });
+    const ref = collection(this.firestore, 'clientes');
+    return collectionData(ref, { idField: 'id' }) as Observable<Cliente[]>;
   }
 
   async agregarCliente(cliente: Cliente): Promise<Cliente> {
-    const clientesRef = collection(this.firestore, 'clientes');
-    const docRef = await addDoc(clientesRef, cliente);
+    const ref = collection(this.firestore, 'clientes');
+    const docRef = await addDoc(ref, {
+      nombre: cliente.nombre,
+      telefono: cliente.telefono || '',
+      direccion: cliente.direccion || '',
+      limiteCredito: Number(cliente.limiteCredito) || 0
+    });
     return { id: docRef.id, ...cliente };
   }
 
-  // --- VENTAS & CRÉDITOS ---
   getVentas(): Observable<Venta[]> {
-    return new Observable<Venta[]>(observer => {
-      const ventasRef = collection(this.firestore, 'ventas');
-      return onSnapshot(ventasRef, (snapshot) => {
-        const ventas = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Venta[];
-        observer.next(ventas);
-      }, (error) => observer.error(error));
-    });
+    const ref = collection(this.firestore, 'ventas');
+    return collectionData(ref, { idField: 'id' }) as Observable<Venta[]>;
   }
 
-  async realizarVenta(venta: Venta): Promise<void> {
-    // 1. Limpiar campos 'undefined' para evitar que Firebase Firestore los rechace
-    const ventaLimpia: Record<string, any> = {
+  async realizarVenta(venta: Venta): Promise<string> {
+    const ref = collection(this.firestore, 'ventas');
+    const ventaLimpia: any = {
       fecha: venta.fecha,
-      items: venta.items.map(item => ({
-        producto: {
-          id: item.producto.id || '',
-          nombre: item.producto.nombre,
-          precio: item.producto.precio,
-          stock: item.producto.stock,
-          codigoBarras: item.producto.codigoBarras || ''
-        },
-        cantidad: item.cantidad,
-        subtotal: item.subtotal
-      })),
-      total: venta.total,
+      items: venta.items,
+      total: Number(venta.total) || 0,
+      saldoPendiente: venta.metodoPago === 'credito' ? Number(venta.total) || 0 : 0,
       usuario: venta.usuario,
       metodoPago: venta.metodoPago
     };
 
-    if (venta.metodoPago === 'efectivo') {
-      ventaLimpia['montoRecibido'] = venta.montoRecibido ?? venta.total;
-      ventaLimpia['cambio'] = venta.cambio ?? 0;
-    } else if (venta.metodoPago === 'tarjeta') {
-      ventaLimpia['referenciaTarjeta'] = venta.referenciaTarjeta || 'Sin Ref';
-    } else if (venta.metodoPago === 'credito') {
-      ventaLimpia['clienteNombre'] = venta.clienteNombre || 'Cliente Anónimo';
-      ventaLimpia['estadoCredito'] = venta.estadoCredito || 'pendiente';
-    }
+    if (venta.montoRecibido !== undefined) ventaLimpia.montoRecibido = venta.montoRecibido;
+    if (venta.cambio !== undefined) ventaLimpia.cambio = venta.cambio;
+    if (venta.referenciaTarjeta) ventaLimpia.referenciaTarjeta = venta.referenciaTarjeta;
+    if (venta.clienteNombre) ventaLimpia.clienteNombre = venta.clienteNombre;
+    if (venta.estadoCredito) ventaLimpia.estadoCredito = venta.estadoCredito;
 
-    // 2. Guardar la venta en Firebase
-    const ventasRef = collection(this.firestore, 'ventas');
-    await addDoc(ventasRef, ventaLimpia);
+    const docRef = await addDoc(ref, ventaLimpia);
 
-    // 3. Descontar stock de forma segura si el producto tiene ID en Firestore
     for (const item of venta.items) {
-      if (item.producto && item.producto.id) {
-        try {
-          const prodRef = doc(this.firestore, `productos/${item.producto.id}`);
-          const nuevoStock = Math.max(0, item.producto.stock - item.cantidad);
-          await updateDoc(prodRef, { stock: nuevoStock });
-        } catch (errStock) {
-          console.warn('No se pudo actualizar el stock del producto:', item.producto.nombre, errStock);
-        }
+      if (item.producto.id) {
+        const prodRef = doc(this.firestore, `productos/${item.producto.id}`);
+        await updateDoc(prodRef, {
+          stock: increment(-item.cantidad)
+        });
       }
     }
+
+    return docRef.id;
+  }
+
+  async registrarAbonoCredito(ventaId: string, nuevoSaldo: number): Promise<void> {
+    const ventaRef = doc(this.firestore, `ventas/${ventaId}`);
+    await updateDoc(ventaRef, {
+      saldoPendiente: nuevoSaldo,
+      estadoCredito: nuevoSaldo <= 0 ? 'pagado' : 'pendiente'
+    });
   }
 
   async liquidarCredito(ventaId: string): Promise<void> {
     const ventaRef = doc(this.firestore, `ventas/${ventaId}`);
-    await updateDoc(ventaRef, { estadoCredito: 'pagado' });
+    await updateDoc(ventaRef, {
+      saldoPendiente: 0,
+      estadoCredito: 'pagado'
+    });
   }
 
-  // --- CORTES DE TURNO ---
+  getEntradas(): Observable<EntradaDinero[]> {
+    const ref = collection(this.firestore, 'entradas');
+    return collectionData(ref, { idField: 'id' }) as Observable<EntradaDinero[]>;
+  }
+
+  async registrarEntradaDinero(entrada: EntradaDinero): Promise<void> {
+    const ref = collection(this.firestore, 'entradas');
+    await addDoc(ref, entrada);
+  }
+
+  getSalidas(): Observable<SalidaDinero[]> {
+    const ref = collection(this.firestore, 'salidas');
+    return collectionData(ref, { idField: 'id' }) as Observable<SalidaDinero[]>;
+  }
+
+  async registrarSalidaDinero(salida: SalidaDinero): Promise<void> {
+    const ref = collection(this.firestore, 'salidas');
+    await addDoc(ref, salida);
+  }
+
   async registrarCorteTurno(corte: CorteTurno): Promise<void> {
-    const cortesRef = collection(this.firestore, 'cortes');
-    await addDoc(cortesRef, corte);
+    const ref = collection(this.firestore, 'cortes');
+    await addDoc(ref, corte);
   }
 }
