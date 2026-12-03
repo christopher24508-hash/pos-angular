@@ -1,1 +1,21 @@
-/* You can add global styles to this file, and also import other style files */
+/* Reset global de márgenes y caja */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: #f4f6f8;
+}
+
+/* Forzar a los componentes de Angular a ocupar el 100% del espacio */
+app-root, app-caja {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

@@ -1,0 +1,540 @@
+<!-- PANTALLA DE LOGIN CON CÓDIGO AL CORREO -->
+@if (!usuarioLogueado) {
+  <div class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">🛒</div>
+      <h2>Acceso a marcatech</h2>
+
+      @if (!codigoEnviado) {
+        <p>Ingresa tu correo para recibir tu código de acceso en tu celular</p>
+
+        <div class="form-group">
+          <label>Correo Electrónico</label>
+          <input 
+            type="email" 
+            [(ngModel)]="correoIngresado" 
+            placeholder="angel24515@cbtis75.edu.mx" 
+            (keyup.enter)="enviarCodigoAcceso()" />
+        </div>
+
+        <button class="btn-login" [disabled]="enviandoCodigo" (click)="enviarCodigoAcceso()">
+          {{ enviandoCodigo ? 'Enviando código...' : '📩 Enviar Código al Correo' }}
+        </button>
+      } @else {
+        <p>Enviamos un código de 6 dígitos a <strong>{{ correoIngresado }}</strong></p>
+
+        <div class="form-group">
+          <label>Código de Verificación</label>
+          <input 
+            type="text" 
+            maxlength="6"
+            [(ngModel)]="codigoIngresado" 
+            placeholder="123456" 
+            style="text-align: center; font-size: 22px; letter-spacing: 6px; font-weight: 700;"
+            (keyup.enter)="verificarCodigo()" />
+        </div>
+
+        <button class="btn-login" (click)="verificarCodigo()">✅ Verificar e Ingresar</button>
+        <button 
+          type="button" 
+          (click)="cancelarVerificacion()" 
+          style="margin-top: 12px; background: transparent; border: none; color: #64748b; font-size: 13px; cursor: pointer; text-decoration: underline;">
+          Cambiar correo o reenviar
+        </button>
+      }
+    </div>
+  </div>
+} @else {
+  <!-- SISTEMA POS PRINCIPAL -->
+  <div class="pos-app">
+    <header class="pos-header">
+      <div class="brand">
+        <span class="brand-icon">🛒</span>
+        <div>
+          <h1>marcatech</h1>
+          <span class="status-online">● En línea</span>
+        </div>
+      </div>
+
+      <!-- PESTAÑAS DE NAVEGACIÓN -->
+      <nav class="nav-tabs">
+        <button [class.active]="vistaActual === 'caja'" (click)="cambiarVista('caja')">
+          🛒 Caja
+        </button>
+        <button [class.active]="vistaActual === 'creditos'" (click)="cambiarVista('creditos')">
+          📋 Créditos y Deudores
+        </button>
+        <button [class.active]="vistaActual === 'corte'" (click)="cambiarVista('corte')">
+          📊 Corte de Turno
+        </button>
+      </nav>
+
+      <!-- ACCIONES DE USUARIO Y ALTA -->
+      <div class="header-actions">
+        <div class="user-badge">
+          <span>👤 {{ usuarioLogueado.nombre }} ({{ usuarioLogueado.rol }})</span>
+          <button class="btn-logout" (click)="cerrarSesion()">🚪 Salir</button>
+        </div>
+
+        @if (usuarioLogueado.rol === 'administrador') {
+          <button class="btn-action secondary" (click)="mostrarModalUsuario = true">
+            👤+ Crear Usuario
+          </button>
+        }
+
+        <button class="btn-action primary" (click)="mostrarModalProducto = true">
+          + Nuevo Producto
+        </button>
+      </div>
+    </header>
+
+    <!-- VISTA 1: CAJA DE VENTAS -->
+    @if (vistaActual === 'caja') {
+      <main class="pos-workspace">
+        <!-- COLUMNA IZQUIERDA: CATÁLOGO DE PRODUCTOS -->
+        <section class="catalog-panel">
+          <div class="search-bar">
+            <span>🔍</span>
+            <input 
+              type="text" 
+              [(ngModel)]="busqueda" 
+              (input)="filtrarProductos()" 
+              (keyup.enter)="agregarPrimerResultado()"
+              placeholder="Escanea el código de barras o busca producto por nombre..." />
+          </div>
+
+          <div class="table-container">
+            <table class="pos-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Nombre del Producto</th>
+                  <th>Stock</th>
+                  <th>Precio</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (prod of productosFiltrados; track $index) {
+                  <tr [class.out-of-stock]="prod.stock <= 0" (click)="agregarAlCarrito(prod)">
+                    <td><span class="code-badge">{{ prod.codigoBarras || 'S/C' }}</span></td>
+                    <td class="prod-name">{{ prod.nombre }}</td>
+                    <td>
+                      @if (prod.stock <= 0) {
+                        <span class="stock-badge danger">Agotado (0)</span>
+                      } @else if (prod.stock <= 3) {
+                        <span class="stock-badge warning">Bajo ({{ prod.stock }})</span>
+                      } @else {
+                        <span class="stock-badge ok">{{ prod.stock }} uds.</span>
+                      }
+                    </td>
+                    <td class="prod-price">${{ prod.precio | number:'1.2-2' }}</td>
+                    <td>
+                      <button 
+                        type="button"
+                        class="btn-add" 
+                        [disabled]="prod.stock <= 0" 
+                        (click)="$event.stopPropagation(); agregarAlCarrito(prod)">
+                        + Agregar
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="empty-msg">No se encontraron productos en el inventario.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: TICKET DE VENTA -->
+        <aside class="ticket-panel">
+          <div class="ticket-header">
+            <h3>🧾 Ticket de Venta</h3>
+            <span class="items-count">{{ carrito.length }} artículo(s)</span>
+          </div>
+
+          <div class="ticket-items">
+            @for (item of carrito; track $index) {
+              <div class="ticket-row">
+                <div class="item-info">
+                  <strong>{{ item.producto.nombre }}</strong>
+                  <small>{{ item.cantidad }} x ${{ item.producto.precio | number:'1.2-2' }}</small>
+                </div>
+                <div class="item-actions">
+                  <span class="item-subtotal">${{ item.subtotal | number:'1.2-2' }}</span>
+                  <button class="btn-del" (click)="eliminarDelCarrito($index)">🗑️</button>
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-ticket">
+                <p>El ticket está vacío.</p>
+                <small>Escanea o selecciona productos de la lista para comenzar.</small>
+              </div>
+            }
+          </div>
+
+          <div class="ticket-footer">
+            <div class="total-row">
+              <span>Total a Cobrar:</span>
+              <strong class="total-amount">${{ total | number:'1.2-2' }}</strong>
+            </div>
+            <button 
+              class="btn-checkout" 
+              [disabled]="carrito.length === 0" 
+              (click)="abrirModalCobro()">
+              ⚡ Cobrar Venta
+            </button>
+            <button 
+              type="button"
+              class="btn-action secondary"
+              style="width: 100%; margin-top: 8px; padding: 11px;"
+              [disabled]="carrito.length === 0" 
+              (click)="exportarTicketPDF()">
+              📄 Exportar Ticket a PDF
+            </button>
+          </div>
+        </aside>
+      </main>
+    }
+
+    <!-- VISTA 2: CRÉDITOS Y DEUDORES -->
+    @if (vistaActual === 'creditos') {
+      <main class="full-panel">
+        <div class="panel-header">
+          <h2>📋 Control de Créditos y Deudores</h2>
+          <p>Administra las cuentas fiadas y registra pagos recibidos</p>
+        </div>
+
+        <div class="table-container">
+          <table class="pos-table">
+            <thead>
+              <tr>
+                <th>Cliente Deudor</th>
+                <th>Monto Fiado</th>
+                <th>Cajero que Autorizó</th>
+                <th>Estado</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (venta of listaVentasCredito; track $index) {
+                <tr>
+                  <td><strong>{{ venta.clienteNombre }}</strong></td>
+                  <td class="prod-price">${{ venta.total | number:'1.2-2' }}</td>
+                  <td>{{ venta.usuario }}</td>
+                  <td>
+                    @if (venta.estadoCredito === 'pendiente') {
+                      <span class="stock-badge danger">PENDIENTE ⚠️</span>
+                    } @else {
+                      <span class="stock-badge ok">PAGADO ✅</span>
+                    }
+                  </td>
+                  <td>
+                    @if (venta.estadoCredito === 'pendiente') {
+                      <button class="btn-pay" (click)="abonarCredito(venta)">Marcar Pagado</button>
+                    } @else {
+                      <span class="text-muted">Cuenta liquidada</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="empty-msg">No hay ventas a crédito registradas.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </main>
+    }
+
+    <!-- VISTA 3: CORTE DE TURNO EN PANTALLA COMPLETA -->
+    @if (vistaActual === 'corte') {
+      <main class="full-panel corte-fullscreen">
+        <div class="corte-top-bar">
+          <div>
+            <h2>📊 Corte de Turno — {{ resumenCorte.usuario }}</h2>
+            <p>Resumen de ingresos líquidos y desglose de tickets del turno activo</p>
+          </div>
+          <button class="btn-close-shift" (click)="finalizarTurnoYSalir()">
+            🔒 Finalizar Turno y Salir
+          </button>
+        </div>
+
+        <!-- 4 TARJETAS KPI -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">💵 Efectivo en Caja</span>
+            <strong class="kpi-value green">${{ resumenCorte.totalEfectivo | number:'1.2-2' }}</strong>
+            <small>Dinero físico recibido</small>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">💳 Ventas Tarjeta</span>
+            <strong class="kpi-value">${{ resumenCorte.totalTarjeta | number:'1.2-2' }}</strong>
+            <small>Cobros con terminal bancaria</small>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">📋 Ventas Crédito (Fiado)</span>
+            <strong class="kpi-value orange">${{ resumenCorte.totalCredito | number:'1.2-2' }}</strong>
+            <small>Informativo (No suma al efectivo en caja)</small>
+          </div>
+
+          <div class="kpi-card highlight">
+            <span class="kpi-label">💰 Total Recaudado (Caja Real)</span>
+            <strong class="kpi-value blue">${{ resumenCorte.totalVentas | number:'1.2-2' }}</strong>
+            <small>Efectivo + Tarjeta ({{ resumenCorte.cantidadVentas }} tickets en turno)</small>
+          </div>
+        </div>
+
+        <!-- HISTORIAL DE TICKETS DEL TURNO -->
+        <div class="panel-subheader">
+          <h3>Historial de Ventas del Turno (Haz clic en una venta para ver su ticket)</h3>
+        </div>
+
+        <div class="table-container">
+          <table class="pos-table clickable-rows">
+            <thead>
+              <tr>
+                <th>Cajero</th>
+                <th>Método de Pago</th>
+                <th>Detalle / Cliente</th>
+                <th>Total Ticket</th>
+                <th>Inspeccionar</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (venta of ventasTurnoActual; track $index) {
+                <tr (click)="verDetalleVenta(venta)">
+                  <td>{{ venta.usuario }}</td>
+                  <td>
+                    @if (venta.metodoPago === 'efectivo') {
+                      <span class="badge-method ef">💵 Efectivo</span>
+                    } @else if (venta.metodoPago === 'tarjeta') {
+                      <span class="badge-method tj">💳 Tarjeta</span>
+                    } @else {
+                      <span class="badge-method cr">📋 Crédito (No suma en caja)</span>
+                    }
+                  </td>
+                  <td>
+                    @if (venta.metodoPago === 'credito') {
+                      Cliente: <strong>{{ venta.clienteNombre }}</strong>
+                    } @else if (venta.metodoPago === 'tarjeta') {
+                      Ref: {{ venta.referenciaTarjeta }}
+                    } @else {
+                      Cambio entregado: ${{ venta.cambio | number:'1.2-2' }}
+                    }
+                  </td>
+                  <td class="prod-price">${{ venta.total | number:'1.2-2' }}</td>
+                  <td>
+                    <button class="btn-view" (click)="$event.stopPropagation(); verDetalleVenta(venta)">
+                      👁️ Ver Ticket
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="empty-msg">Aún no hay ventas registradas en este turno.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </main>
+    }
+
+    <!-- MODAL FLOTANTE: DETALLE DE TICKET EN CORTE -->
+    @if (ventaSeleccionada) {
+      <div class="modal-backdrop" (click)="cerrarDetalleVenta()">
+        <div class="modal-card" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h3>🧾 Detalle del Ticket</h3>
+            <button class="btn-close" (click)="cerrarDetalleVenta()">✕</button>
+          </div>
+          <div class="modal-body">
+            <p><strong>Cajero:</strong> {{ ventaSeleccionada.usuario }}</p>
+            <p><strong>Método de Pago:</strong> {{ ventaSeleccionada.metodoPago | uppercase }}</p>
+            @if (ventaSeleccionada.clienteNombre) {
+              <p><strong>Cliente (Crédito):</strong> {{ ventaSeleccionada.clienteNombre }}</p>
+            }
+            @if (ventaSeleccionada.referenciaTarjeta) {
+              <p><strong>Referencia Tarjeta:</strong> {{ ventaSeleccionada.referenciaTarjeta }}</p>
+            }
+
+            <hr />
+            <h4>Productos Vendidos:</h4>
+            <ul class="ticket-detail-list">
+              @for (item of ventaSeleccionada.items; track $index) {
+                <li>
+                  <span>{{ item.cantidad }}x {{ item.producto.nombre }}</span>
+                  <strong>${{ item.subtotal | number:'1.2-2' }}</strong>
+                </li>
+              }
+            </ul>
+            <hr />
+            <div class="total-row">
+              <span>Total del Ticket:</span>
+              <strong class="total-amount">${{ ventaSeleccionada.total | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-action secondary" (click)="exportarTicketPDF(ventaSeleccionada)">
+              📄 Exportar PDF
+            </button>
+            <button class="btn-confirm" (click)="cerrarDetalleVenta()">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- MODAL FLOTANTE: COBRO DE VENTA -->
+    @if (mostrarModalCobro) {
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>Procesar Cobro — Total: ${{ total | number:'1.2-2' }}</h3>
+            <button class="btn-close" (click)="mostrarModalCobro = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="payment-methods">
+              <button 
+                [class.selected]="metodoPago === 'efectivo'" 
+                (click)="metodoPago = 'efectivo'">
+                💵 Efectivo
+              </button>
+              <button 
+                [class.selected]="metodoPago === 'tarjeta'" 
+                (click)="metodoPago = 'tarjeta'">
+                💳 Tarjeta
+              </button>
+              <button 
+                [class.selected]="metodoPago === 'credito'" 
+                (click)="metodoPago = 'credito'">
+                📋 Crédito
+              </button>
+            </div>
+
+            @if (metodoPago === 'efectivo') {
+              <div class="form-group">
+                <label>Monto Recibido ($)</label>
+                <input 
+                  type="number" 
+                  [(ngModel)]="montoRecibido" 
+                  (input)="calcularCambio()" />
+              </div>
+              <div class="change-box">
+                <span>Cambio a Regresar:</span>
+                <strong>${{ cambioCalculado | number:'1.2-2' }}</strong>
+              </div>
+            }
+
+            @if (metodoPago === 'tarjeta') {
+              <div class="form-group">
+                <label>Número de Autorización / Referencia</label>
+                <input 
+                  type="text" 
+                  [(ngModel)]="referenciaTarjeta" 
+                  placeholder="Ej. AUTH-984512" />
+              </div>
+            }
+
+            @if (metodoPago === 'credito') {
+              <div class="form-group">
+                <label>Seleccionar Cliente Existente</label>
+                <select [(ngModel)]="clienteSeleccionadoNombre">
+                  <option value="">-- Selecciona un cliente --</option>
+                  @for (cli of listaClientes; track $index) {
+                    <option [value]="cli.nombre">{{ cli.nombre }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group">
+                <label>O Registrar Nuevo Cliente</label>
+                <input 
+                  type="text" 
+                  [(ngModel)]="nuevoClienteNombre" 
+                  placeholder="Nombre completo del cliente" />
+              </div>
+            }
+          </div>
+          <div class="modal-footer">
+            <button class="btn-cancel" (click)="mostrarModalCobro = false">Cancelar</button>
+            <button class="btn-confirm" (click)="procesarCobro()">Confirmar y Cobrar</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- MODAL FLOTANTE: NUEVO PRODUCTO -->
+    @if (mostrarModalProducto) {
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>Registrar Nuevo Producto</h3>
+            <button class="btn-close" (click)="mostrarModalProducto = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label>Nombre del Producto</label>
+              <input type="text" [(ngModel)]="nuevoProducto.nombre" placeholder="Ej. Refresco 600ml" />
+            </div>
+            <div class="form-group">
+              <label>Código de Barras</label>
+              <input type="text" [(ngModel)]="nuevoProducto.codigoBarras" placeholder="Escanea o escribe el código" />
+            </div>
+            <div class="form-group">
+              <label>Precio ($)</label>
+              <input type="number" [(ngModel)]="nuevoProducto.precio" />
+            </div>
+            <div class="form-group">
+              <label>Stock Inicial</label>
+              <input type="number" [(ngModel)]="nuevoProducto.stock" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-cancel" (click)="mostrarModalProducto = false">Cancelar</button>
+            <button class="btn-confirm" (click)="guardarNuevoProducto()">Guardar Producto</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- MODAL FLOTANTE: CREAR CAJERO (1 SOLO CORREO, SIN CONTRASEÑA) -->
+    @if (mostrarModalUsuario) {
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>Registrar Nuevo Cajero</h3>
+            <button class="btn-close" (click)="mostrarModalUsuario = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label>Nombre del Cajero</label>
+              <input type="text" [(ngModel)]="nuevoUsuario.nombre" placeholder="Ej. Alejandra" />
+            </div>
+            <div class="form-group">
+              <label>Correo Electrónico Único (1 correo por cajero)</label>
+              <input type="email" [(ngModel)]="nuevoUsuario.correo" placeholder="cajero@cbtis75.edu.mx" />
+            </div>
+            <div class="form-group">
+              <label>Método de Acceso</label>
+              <input type="text" value="Código de 6 dígitos enviado a su correo" disabled />
+            </div>
+            <div class="form-group">
+              <label>Rol Asignado</label>
+              <input type="text" value="Cajero (Acceso estándar a caja)" disabled />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-cancel" (click)="mostrarModalUsuario = false">Cancelar</button>
+            <button class="btn-confirm" (click)="guardarNuevoUsuario()">Crear Cajero</button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+}
