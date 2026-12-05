@@ -16,6 +16,15 @@
       href="https://fonts.googleapis.com/icon?family=Material+Symbols+Outlined"
       rel="stylesheet"
     />
+    <script
+      type="text/javascript"
+      src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"
+    ></script>
+    <script type="text/javascript">
+      (function () {
+        emailjs.init({ publicKey: 'PEGA_AQUI_TU_PUBLIC_KEY' });
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>
