@@ -292,7 +292,7 @@ export class Caja implements OnInit, OnDestroy {
       });
 
       try {
-        await emailjs.send('service_nz9llcm', 'yht3dkl', {
+        await emailjs.send('service_nz9llcm', 'template_m1bno1o', {
           to_email: correoLimpio,
           passcode: otp,
           time: expiraEn
