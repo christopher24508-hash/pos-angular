@@ -114,6 +114,7 @@
           <div class="search-bar">
             <span>🔍</span>
             <input 
+              #buscadorInput
               type="text" 
               [(ngModel)]="busqueda" 
               (input)="filtrarProductos()" 
@@ -121,7 +122,7 @@
               placeholder="Escanea el código de barras o busca producto por nombre..." />
           </div>
 
-          <div class="table-container">
+          <div class="table-container" [hidden]="!busqueda.trim()">
             <table class="pos-table">
               <thead>
                 <tr>

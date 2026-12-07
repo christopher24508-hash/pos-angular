@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, ChangeDetectionStrategy, ViewChild, ElementRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -17,6 +17,8 @@ declare var emailjs: any;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class Caja implements OnInit, OnDestroy {
+  @ViewChild('buscadorInput') buscadorInput!: ElementRef<HTMLInputElement>;
+
   private cartService = inject(CartService);
   private firestore = inject(Firestore);
   private cdr = inject(ChangeDetectorRef);
@@ -85,6 +87,32 @@ export class Caja implements OnInit, OnDestroy {
   carrito: ItemCarrito[] = [];
   total: number = 0;
   busqueda: string = '';
+
+  enfocarBuscador(): void {
+    setTimeout(() => {
+      if (
+        this.usuarioLogueado &&
+        this.vistaActual === 'caja' &&
+        !this.mostrarModalCobro &&
+        !this.mostrarModalProducto &&
+        !this.mostrarModalUsuario &&
+        !this.mostrarModalCliente &&
+        !this.mostrarModalEntrada &&
+        !this.mostrarModalSalida &&
+        !this.ventaSeleccionada
+      ) {
+        this.buscadorInput?.nativeElement?.focus();
+      }
+    }, 50);
+  }
+
+  @HostListener('document:click', ['$event'])
+  mantenerFocoEnBuscador(event: MouseEvent): void {
+    const tag = (event.target as HTMLElement)?.tagName;
+    if (!['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA'].includes(tag)) {
+      this.enfocarBuscador();
+    }
+  }
 
   private mapearProducto(p: any, idFallback?: string): Producto {
     return {
@@ -227,6 +255,8 @@ export class Caja implements OnInit, OnDestroy {
       this.listaVentasCredito = this.todasLasVentas.filter(v => v.metodoPago === 'credito');
     } else if (vista === 'corte') {
       this.calcularCorteTurno();
+    } else if (vista === 'caja') {
+      this.enfocarBuscador();
     }
     this.cdr.markForCheck();
   }
@@ -348,6 +378,7 @@ export class Caja implements OnInit, OnDestroy {
         this.calcularCorteTurno();
       }
       this.cdr.markForCheck();
+      this.enfocarBuscador();
     } else {
       alert('Código incorrecto. Asegúrate de usar el último correo recibido o dale a "Cambiar correo o reenviar".');
     }
@@ -417,6 +448,7 @@ export class Caja implements OnInit, OnDestroy {
       this.agregarAlCarrito(coincidenciaExactaCodigo);
       this.busqueda = '';
       this.filtrarProductos();
+      this.enfocarBuscador();
       return;
     }
 
@@ -424,6 +456,7 @@ export class Caja implements OnInit, OnDestroy {
       this.agregarAlCarrito(this.productosFiltrados[0]);
       this.busqueda = '';
       this.filtrarProductos();
+      this.enfocarBuscador();
     }
   }
 
@@ -433,6 +466,7 @@ export class Caja implements OnInit, OnDestroy {
 
     if (stockDisponible <= 0) {
       alert('Este producto está agotado.');
+      this.enfocarBuscador();
       return;
     }
 
@@ -452,6 +486,7 @@ export class Caja implements OnInit, OnDestroy {
         this.carrito = copia;
       } else {
         alert('Stock máximo alcanzado');
+        this.enfocarBuscador();
         return;
       }
     } else {
@@ -462,13 +497,17 @@ export class Caja implements OnInit, OnDestroy {
     }
 
     this.calcularTotal();
+    this.busqueda = '';
+    this.filtrarProductos();
     this.cdr.markForCheck();
+    this.enfocarBuscador();
   }
 
   eliminarDelCarrito(index: number): void {
     this.carrito = this.carrito.filter((_, i) => i !== index);
     this.calcularTotal();
     this.cdr.markForCheck();
+    this.enfocarBuscador();
   }
 
   calcularTotal(): void {
@@ -512,6 +551,7 @@ export class Caja implements OnInit, OnDestroy {
       this.nuevaEntrada = { monto: 0, motivo: '' };
       this.cdr.markForCheck();
       alert(`💵 Entrada de $${montoNum.toFixed(2)} registrada correctamente.`);
+      this.enfocarBuscador();
     } catch (e) {
       console.error(e);
       alert('Ocurrió un error al registrar la entrada de dinero.');
@@ -555,6 +595,7 @@ export class Caja implements OnInit, OnDestroy {
       this.nuevaSalida = { monto: 0, motivo: '' };
       this.cdr.markForCheck();
       alert(`💸 Salida de $${montoNum.toFixed(2)} registrada correctamente.`);
+      this.enfocarBuscador();
     } catch (e) {
       console.error(e);
       alert('Ocurrió un error al registrar la salida de dinero.');
@@ -644,6 +685,7 @@ export class Caja implements OnInit, OnDestroy {
       if (deseaImprimir) {
         this.exportarTicketPDF(nuevaVenta);
       }
+      this.enfocarBuscador();
     } catch (e) {
       console.error(e);
       alert('Ocurrió un error al registrar la venta.');
@@ -900,6 +942,7 @@ export class Caja implements OnInit, OnDestroy {
       this.nuevoCliente = { nombre: '', telefono: '', direccion: '', limiteCredito: 0 };
       this.cdr.markForCheck();
       alert(`Cliente ${nombreLimpio} registrado correctamente.`);
+      this.enfocarBuscador();
     } catch (e) {
       console.error(e);
       alert('Ocurrió un error al guardar el cliente.');
@@ -945,6 +988,7 @@ export class Caja implements OnInit, OnDestroy {
     this.mostrarModalUsuario = false;
     this.nuevoUsuario = { nombre: '', correo: '', rol: 'cajero' };
     this.cdr.markForCheck();
+    this.enfocarBuscador();
   }
 
   async guardarNuevoProducto(): Promise<void> {
@@ -954,5 +998,6 @@ export class Caja implements OnInit, OnDestroy {
     this.mostrarModalProducto = false;
     this.nuevoProducto = { nombre: '', precio: 0, stock: 0, codigoBarras: '' };
     this.cdr.markForCheck();
+    this.enfocarBuscador();
   }
 }
