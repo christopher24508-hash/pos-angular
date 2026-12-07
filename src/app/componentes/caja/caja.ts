@@ -6,6 +6,8 @@ import { Firestore, collection, getDocs } from '@angular/fire/firestore';
 import { CartService } from '../../services/cart';
 import { Producto, ItemCarrito, Usuario, Cliente, Venta, CorteTurno, EntradaDinero, SalidaDinero } from '../../models/pos';
 
+declare var emailjs: any;
+
 @Component({
   selector: 'app-caja',
   standalone: true,
@@ -284,21 +286,17 @@ export class Caja implements OnInit, OnDestroy {
       }
 
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiraEn = new Date(Date.now() + 15 * 60000).toLocaleTimeString('es-MX', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
 
       try {
-        const response = await fetch('http://localhost:3000/api/enviar-codigo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            correo: correoLimpio,
-            nombre: usuarioNormalizado.nombre,
-            codigo: otp
-          })
+        await emailjs.send('service_nz9llcm', 'yht3dkl', {
+          to_email: correoLimpio,
+          passcode: otp,
+          time: expiraEn
         });
-
-        if (!response.ok) {
-          throw new Error('Error en servidor local de correo');
-        }
 
         this.codigoGenerado = otp;
         this.usuarioPendienteVerificar = usuarioNormalizado;
@@ -310,14 +308,7 @@ export class Caja implements OnInit, OnDestroy {
         alert(`¡Código enviado a ${correoLimpio}! Revisa el último correo en tu celular.`);
       } catch (error) {
         console.error(error);
-        this.codigoGenerado = otp;
-        this.usuarioPendienteVerificar = usuarioNormalizado;
-        sessionStorage.setItem('marcatech_otp', otp);
-        sessionStorage.setItem('marcatech_user', JSON.stringify(usuarioNormalizado));
-
-        this.codigoEnviado = true;
-        this.codigoIngresado = '';
-        alert(`No se pudo enviar por Gmail (revisa server.js). Código de respaldo: ${otp}`);
+        alert('No se pudo enviar el correo de verificación. Revisa tu conexión o inténtalo de nuevo.');
       }
     } catch (e) {
       console.error('Error leyendo usuarios de Firestore:', e);
