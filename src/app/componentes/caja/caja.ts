@@ -503,6 +503,51 @@ export class Caja implements OnInit, OnDestroy {
     this.enfocarBuscador();
   }
 
+  incrementarCantidad(index: number): void {
+    const actual = this.carrito[index];
+    if (!actual) return;
+
+    const stockDisponible = Number(actual.producto.stock) || 0;
+    const precioUnitario = Number(actual.producto.precio) || 0;
+
+    if (actual.cantidad < stockDisponible) {
+      const copia = [...this.carrito];
+      copia[index] = {
+        ...actual,
+        cantidad: actual.cantidad + 1,
+        subtotal: (actual.cantidad + 1) * precioUnitario
+      };
+      this.carrito = copia;
+      this.calcularTotal();
+      this.cdr.markForCheck();
+    } else {
+      alert('Stock máximo alcanzado');
+    }
+    this.enfocarBuscador();
+  }
+
+  decrementarCantidad(index: number): void {
+    const actual = this.carrito[index];
+    if (!actual) return;
+
+    const precioUnitario = Number(actual.producto.precio) || 0;
+
+    if (actual.cantidad > 1) {
+      const copia = [...this.carrito];
+      copia[index] = {
+        ...actual,
+        cantidad: actual.cantidad - 1,
+        subtotal: (actual.cantidad - 1) * precioUnitario
+      };
+      this.carrito = copia;
+      this.calcularTotal();
+      this.cdr.markForCheck();
+      this.enfocarBuscador();
+    } else {
+      this.eliminarDelCarrito(index);
+    }
+  }
+
   eliminarDelCarrito(index: number): void {
     this.carrito = this.carrito.filter((_, i) => i !== index);
     this.calcularTotal();
@@ -814,8 +859,7 @@ export class Caja implements OnInit, OnDestroy {
           <div><strong>Fecha:</strong> ${fecha}</div>
           <div><strong>Atendió:</strong> ${cajero}</div>
           <div><strong>Pago:</strong> ${metodo}</div>
-          ${venta?.clienteNombre ? `<div><strong>Cliente:</strong> ${venta.clienteNombre}</div>` : ''}
-          ${venta?.referenciaTarjeta ? `<div><strong>Ref. Tarjeta:</strong> ${venta.referenciaTarjeta}</div>` : ''}
+          ${venta?.clienteNombre ? `<div><strong>Cliente:</strong> ${venta.clienteNombre}</div>` : ''} ${venta?.referenciaTarjeta ? `<div><strong>Ref. Tarjeta:</strong> ${venta.referenciaTarjeta}</div>` : ''}
         </div>
         <table>
           <thead>
@@ -834,7 +878,7 @@ export class Caja implements OnInit, OnDestroy {
         </div>
         ${venta?.metodoPago === 'efectivo' && venta?.montoRecibido !== undefined ? `
           <div style="text-align:right; font-size:12px; margin-top:4px;">
-            Recibido: $${Number(venta.montoRecibido).toFixed(2)} | Cambio: $${Number(venta.cambio || 0).toFixed(2)}
+            Recibido: $${Number(venta.montoRecibido).toFixed(2)} \vert{} Cambio:$${Number(venta.cambio || 0).toFixed(2)}
           </div>
         ` : ''}
         <div class="footer">

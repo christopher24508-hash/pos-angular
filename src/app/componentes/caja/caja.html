@@ -182,9 +182,25 @@
                   <strong>{{ item.producto.nombre }}</strong>
                   <small>{{ item.cantidad }} x ${{ item.producto.precio | number:'1.2-2' }}</small>
                 </div>
-                <div class="item-actions">
-                  <span class="item-subtotal">${{ item.subtotal | number:'1.2-2' }}</span>
-                  <button class="btn-del" (click)="eliminarDelCarrito($index)">🗑️</button>
+                <div class="item-actions" style="display: flex; align-items: center; gap: 6px;">
+                  <span class="item-subtotal" style="margin-right: 4px;">${{ item.subtotal | number:'1.2-2' }}</span>
+                  <button 
+                    type="button"
+                    class="btn-del" 
+                    style="width: 28px; height: 28px; padding: 0; font-weight: 700; font-size: 16px;"
+                    title="Quitar uno"
+                    (click)="decrementarCantidad($index)">
+                    −
+                  </button>
+                  <button 
+                    type="button"
+                    class="btn-add" 
+                    style="width: 28px; height: 28px; padding: 0; font-weight: 700; font-size: 16px;"
+                    title="Agregar uno más"
+                    [disabled]="item.cantidad >= item.producto.stock"
+                    (click)="incrementarCantidad($index)">
+                    +
+                  </button>
                 </div>
               </div>
             } @empty {
