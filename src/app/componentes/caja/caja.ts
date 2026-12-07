@@ -896,11 +896,130 @@ export class Caja implements OnInit, OnDestroy {
     ventanaPDF.document.close();
   }
 
+  exportarCortePDF(): void {
+    const fecha = new Date().toLocaleString('es-MX');
+    const cajero = this.resumenCorte.usuario || this.usuarioLogueado?.nombre || 'Cajero';
+
+    const entradasHTML = this.entradasTurnoActual.length > 0
+      ? this.entradasTurnoActual.map(e => `
+          <tr>
+            <td style="padding: 3px 0;">${e.motivo}</td>
+            <td style="text-align: right; padding: 3px 0;">+$${Number(e.monto).toFixed(2)}</td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="2" style="color: #64748b; padding: 3px 0;">Sin entradas registradas</td></tr>`;
+
+    const salidasHTML = this.salidasTurnoActual.length > 0
+      ? this.salidasTurnoActual.map(s => `
+          <tr>
+            <td style="padding: 3px 0;">${s.motivo}</td>
+            <td style="text-align: right; padding: 3px 0;">-$${Number(s.monto).toFixed(2)}</td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="2" style="color: #64748b; padding: 3px 0;">Sin salidas registradas</td></tr>`;
+
+    const ventanaPDF = window.open('', '_blank', 'width=420,height=700');
+    if (!ventanaPDF) {
+      alert('Permite las ventanas emergentes en tu navegador para imprimir o guardar el ticket de corte.');
+      return;
+    }
+
+    ventanaPDF.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Corte_Turno_${cajero}_${Date.now()}</title>
+        <style>
+          body {
+            font-family: 'Courier New', Courier, monospace;
+            width: 300px;
+            margin: 20px auto;
+            color: #0f172a;
+            font-size: 13px;
+          }
+          .header { text-align: center; border-bottom: 1px dashed #334155; padding-bottom: 10px; margin-bottom: 10px; }
+          .header h2 { margin: 0; font-size: 19px; }
+          .info { font-size: 12px; margin-bottom: 10px; border-bottom: 1px dashed #334155; padding-bottom: 8px; }
+          .section-title { font-weight: bold; margin: 10px 0 4px 0; border-bottom: 1px solid #334155; padding-bottom: 2px; font-size: 12px; }
+          table { width: 100%; border-collapse: collapse; font-size: 12px; }
+          td { padding: 4px 0; }
+          .total-box { border-top: 1px dashed #334155; border-bottom: 1px dashed #334155; margin-top: 10px; padding: 10px 0; font-size: 15px; font-weight: bold; display: flex; justify-content: space-between; }
+          .footer { text-align: center; margin-top: 20px; font-size: 11px; color: #475569; }
+          @media print {
+            body { margin: 0; width: 100%; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h2>🛒 marcatech POS</h2>
+          <div>TICKET DE CORTE DE TURNO</div>
+        </div>
+        <div class="info">
+          <div><strong>Fecha Cierre:</strong> ${fecha}</div>
+          <div><strong>Cajero:</strong> ${cajero}</div>
+          <div><strong>Tickets Emitidos:</strong> ${this.resumenCorte.cantidadVentas}</div>
+        </div>
+
+        <div class="section-title">RESUMEN DE MOVIMIENTOS</div>
+        <table>
+          <tr>
+            <td>Ventas Efectivo + Entradas - Salidas:</td>
+            <td style="text-align:right; font-weight:bold;">$${Number(this.resumenCorte.totalEfectivo).toFixed(2)}</td>
+          </tr>
+          <tr>
+            <td>Ventas con Tarjeta:</td>
+            <td style="text-align:right; font-weight:bold;">$${Number(this.resumenCorte.totalTarjeta).toFixed(2)}</td>
+          </tr>
+          <tr>
+            <td>Entradas de Efectivo:</td>
+            <td style="text-align:right;">+$${Number(this.resumenCorte.totalEntradas || 0).toFixed(2)}</td>
+          </tr>
+          <tr>
+            <td>Salidas de Efectivo:</td>
+            <td style="text-align:right;">-$${Number(this.resumenCorte.totalSalidas || 0).toFixed(2)}</td>
+          </tr>
+          <tr>
+            <td>Ventas Crédito (Fiado):</td>
+            <td style="text-align:right;">$${Number(this.resumenCorte.totalCredito).toFixed(2)}</td>
+          </tr>
+        </table>
+
+        <div class="total-box">
+          <span>TOTAL CAJA REAL:</span>
+          <span>$${Number(this.resumenCorte.totalVentas).toFixed(2)}</span>
+        </div>
+
+        <div class="section-title">DETALLE DE ENTRADAS</div>
+        <table>${entradasHTML}</table>
+
+        <div class="section-title">DETALLE DE SALIDAS</div>
+        <table>${salidasHTML}</table>
+
+        <div class="footer">
+          Firma del Cajero: _______________________<br><br>
+          Sistema Punto de Venta marcatech
+        </div>
+        <script>
+          window.onload = function() {
+            window.print();
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    ventanaPDF.document.close();
+  }
+
   async finalizarTurnoYSalir(): Promise<void> {
     if (confirm(`¿Confirmas realizar el corte de caja para ${this.resumenCorte.usuario}? Dinero en caja: $${this.resumenCorte.totalVentas}`)) {
       try {
         await this.cartService.registrarCorteTurno(this.resumenCorte);
-        alert('Corte de turno registrado correctamente.');
+        const deseaImprimir = confirm('✅ Corte de turno registrado correctamente.\n\n¿Deseas imprimir o exportar el ticket de corte a PDF?');
+        if (deseaImprimir) {
+          this.exportarCortePDF();
+        }
         this.cerrarSesion();
       } catch (e) {
         console.error(e);

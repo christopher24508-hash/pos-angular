@@ -296,9 +296,14 @@
             <h2>📊 Corte de Turno — {{ resumenCorte.usuario }}</h2>
             <p>Resumen de ingresos líquidos, entradas, salidas de efectivo y desglose de tickets del turno activo</p>
           </div>
-          <button class="btn-close-shift" (click)="finalizarTurnoYSalir()">
-            🔒 Finalizar Turno y Salir
-          </button>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <button type="button" class="btn-action secondary" (click)="exportarCortePDF()">
+              📄 Exportar Corte a PDF
+            </button>
+            <button class="btn-close-shift" (click)="finalizarTurnoYSalir()">
+              🔒 Finalizar Turno y Salir
+            </button>
+          </div>
         </div>
 
         <!-- TARJETAS KPI -->
